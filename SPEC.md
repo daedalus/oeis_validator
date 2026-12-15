@@ -9,7 +9,7 @@ Validate OEIS (On-Line Encyclopedia of Integer Sequences) draft `.txt` entries a
 ### What IS in scope
 - Single-entry and multi-entry `.txt` files in OEIS internal format
 - All 19 field tags: `%I`, `%S`, `%T`, `%U`, `%N`, `%D`, `%H`, `%F`, `%Y`, `%C`, `%e`, `%p`, `%t`, `%o`, `%K`, `%O`, `%A`, `%E`
-- Keyword validation (30 recognized keywords)
+- Keyword validation (34 recognized keywords: 28 regular + 6 server-managed)
 - Sequence data integrity (integer-only, term count, offset consistency)
 - Link/anchor structure for `%H` fields
 - Style guide patterns in `%N` and `%C`

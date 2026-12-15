@@ -15,7 +15,18 @@ HERE = Path(__file__).parent
 
 
 def test_version() -> None:
-    assert __version__ == "0.1.0"
+    """__version__ must track pyproject.toml (bumpversion's source of truth).
+
+    The literal here previously went stale ("0.1.0" vs. 0.1.1) because
+    .bumpversion.cfg does not manage this file; comparing with pyproject.toml
+    keeps the test correct across version bumps.
+    """
+    import re
+
+    pyproject = (HERE.parent / "pyproject.toml").read_text(encoding="utf-8")
+    m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject, re.MULTILINE)
+    assert m is not None, "version not found in pyproject.toml"
+    assert __version__ == m.group(1)
 
 
 def test_cli_stdin() -> None:

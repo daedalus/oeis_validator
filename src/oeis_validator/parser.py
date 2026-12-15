@@ -4,7 +4,13 @@ import re
 
 from oeis_validator.models import OEISEntry
 
-LINE_RE = re.compile(r"^%([A-Za-z])\s+(A\d{6})\s*(.*)", re.DOTALL)
+# A tagged line is "%(tag) (A-number) (content)".  The A-number slot is
+# deliberately liberal (a letter followed by digits): the Style Sheet
+# requires "an A followed by six digits", and that judgment belongs to the
+# rules (E002/E003), not the extractor.  A too-short, too-long or mis-prefixed
+# A-number must still be parsed so the validator can flag it instead of
+# silently dropping the line.
+LINE_RE = re.compile(r"^%([A-Za-z])\s+([A-Za-z]\d+)\s*(.*)", re.DOTALL)
 
 
 def _make_entry(lines: list[str]) -> OEISEntry:

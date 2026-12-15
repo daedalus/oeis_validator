@@ -431,7 +431,9 @@ class TestRulesAdversarial:
         assert len(kw_warns) == 0  # not flagged as unrecognized
         assert len(kw_infos) >= 1  # flagged as server-managed
 
-    def test_hear_keyword_gives_info_not_warning(self) -> None:
+    def test_hear_keyword_is_regular_not_server_managed(self) -> None:
+        # Per the official keyword list, 'hear' is a regular keyword
+        # (audio graph), not a server-managed one.
         text = "%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn,hear\n%A A000001 Auth"
         e = entry_from_text(text)
         warns = [i for i in validate(e) if i.level == "WARNING"]
@@ -439,7 +441,20 @@ class TestRulesAdversarial:
         kw_warns = [w for w in warns if w.field == "%K"]
         kw_infos = [i for i in infos if i.field == "%K" and "server" in i.message]
         assert len(kw_warns) == 0
-        assert len(kw_infos) >= 1
+        assert len(kw_infos) == 0
+
+    def test_newer_server_keywords_give_info_not_warning(self) -> None:
+        # allocated/probation/recycled/new/uned are administrative keywords
+        # per the official list: advised, never warned.
+        for kw in ("allocated", "probation", "recycled", "new", "uned"):
+            text = f"%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn,{kw}\n%A A000001 Auth"
+            e = entry_from_text(text)
+            warns = [i for i in validate(e) if i.level == "WARNING"]
+            infos = [i for i in validate(e) if i.level == "INFO"]
+            assert not any(w.field == "%K" for w in warns), kw
+            assert any(
+                i.field == "%K" and "server" in i.message for i in infos
+            ), kw
 
 
 # ==============================================================

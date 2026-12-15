@@ -28,7 +28,7 @@ Raw text → Parser → OEISEntry → Rules Engine → list[Issue] → Reporter 
 
 - **All 19 field tags** — `%I`, `%S`, `%N`, `%C`, `%D`, `%F`, `%H`, `%I`, `%K`,
   `%L`, `%M`, `%N`, `%O`, `%P`, `%R`, `%S`, `%T`, `%U`, `%Y`
-- **30 keyword checks** — validates `%K` against the official keyword list
+- **34 keyword checks** — validates `%K` against the official keyword list (28 regular + 6 server-managed)
 - **14 style patterns** — catches common OEIS style-sheet violations:
   `counts the number of`, `greater or equal`, `less or equal`, `couples of`,
   `respectfully`, `triplets of`, `amount of`, `fulfills`, `allows to`,

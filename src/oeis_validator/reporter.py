@@ -46,7 +46,7 @@ COVERAGE_TABLE: list[tuple[str, str, str]] = [
     ("KEYWORDS", "nonn or sign required", "COVERED"),
     ("KEYWORDS", "nonn XOR sign", "COVERED"),
     ("KEYWORDS", "sign when negatives present", "COVERED"),
-    ("KEYWORDS", "All 30 valid keywords recognized", "COVERED"),
+    ("KEYWORDS", "All 34 keywords recognized (28 regular + 6 admin)", "COVERED"),
     ("KEYWORDS", "frac -> %Y cross-reference", "COVERED"),
     ("KEYWORDS", "more XOR full", "COVERED"),
     ("KEYWORDS", "fini -> full advisory", "COVERED"),

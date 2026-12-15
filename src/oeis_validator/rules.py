@@ -5,14 +5,27 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 
 from oeis_validator.models import Issue, OEISEntry
+from oeis_validator.parser import LINE_RE
 
 WarningFunc = Callable[[str, str], None]
 
+# Keyword universe per the official OEIS keyword descriptions linked from the
+# Style Sheet (https://oeis.org/wiki/Keywords): 28 regular keywords
+# submittable by contributors, plus 6 administrative keywords managed by the
+# server.
+
+# Administrative keywords (for temporary use) - assigned by the server, never
+# submitted by hand:
 SERVER_KEYWORDS: set[str] = {
+    "allocated",
     "changed",
-    "hear",
+    "new",
+    "probation",
+    "recycled",
+    "uned",
 }
 
+# Regular keywords (for permanent use):
 VALID_KEYWORDS: set[str] = {
     "base",
     "bref",
@@ -21,27 +34,33 @@ VALID_KEYWORDS: set[str] = {
     "core",
     "dead",
     "dumb",
-    "dupe",
     "easy",
     "eigen",
     "fini",
     "frac",
     "full",
     "hard",
+    "hear",
     "less",
+    "look",
     "more",
     "mult",
-    "new",
     "nice",
     "nonn",
     "obsc",
     "sign",
     "tabf",
     "tabl",
-    "uned",
     "unkn",
+    "unreviewed",
     "walk",
     "word",
+}
+
+# Recognized but deprecated: no longer in the official keyword list, still
+# present on legacy entries (duplicates are now marked "dead").
+DEPRECATED_KEYWORDS: set[str] = {
+    "dupe",
 }
 
 KNOWN_TAGS: set[str] = {
@@ -208,6 +227,7 @@ def validate(entry: OEISEntry) -> list[Issue]:
         issues.append(Issue("INFO", f, msg, code))
 
     kw = set(entry.keywords)
+    c_lines = entry.fields.get("C", [])
 
     # ---- %I ----------------------------------------------------------------
     if "I" not in entry.fields:
@@ -359,6 +379,8 @@ def validate(entry: OEISEntry) -> list[Issue]:
         for k in entry.keywords:
             if k in SERVER_KEYWORDS:
                 info("%K", f"Keyword '{k}' is server-managed — do not submit manually.", "I026")
+            elif k in DEPRECATED_KEYWORDS:
+                warn("%K", f"Keyword '{k}' is deprecated — duplicates are now marked 'dead'.", "W010")
             elif k not in VALID_KEYWORDS:
                 warn("%K", f"Unrecognized keyword: '{k}'.", "W010")
 
@@ -538,9 +560,20 @@ def validate(entry: OEISEntry) -> list[Issue]:
             warn("%Y", f"{a} appears {cnt} times in %Y — remove duplicates.", "W022")
 
     # ---- %C ----------------------------------------------------------------
-    for comment in entry.fields.get("C", []):
-        if comment.count("\n") > 1 and "(Start)" not in comment:
-            info("%C", "Multi-line comment may need '(Start)' and '(End)' markers.", "I020")
+    # Style Sheet: a comment that extends over several paragraphs is wrapped
+    # in "From _Name_, Date: (Start)" ... "(End)" markers.  In the internal
+    # format such a comment spans several %C lines, so the convention is
+    # checked as a balance of the two markers across the %C block.
+    c_starts = sum(1 for c in c_lines if "(Start)" in c)
+    c_ends = sum(1 for c in c_lines if "(End)" in c)
+    if c_starts != c_ends:
+        info(
+            "%C",
+            "Unbalanced '(Start)'/'(End)' markers — multi-paragraph comments "
+            "should be wrapped in 'From _Name_, Date: (Start)' ... '(End)'.",
+            "I020",
+        )
+    for comment in c_lines:
         if len(comment) > 30:
             if re.search(r"-\s+[A-Z][a-z]", comment) and not COMMENT_SIG_RE.search(
                 comment
@@ -621,7 +654,7 @@ def validate(entry: OEISEntry) -> list[Issue]:
 
     content_tags = {"N", "S", "T", "U", "K", "O"}
     for raw in entry.raw_lines:
-        m = re.match(r"^%([A-Za-z])\s+(A\d{6})\s*(.*)", raw.rstrip())
+        m = LINE_RE.match(raw.rstrip())
         if not m:
             continue
         tag = m.group(1)

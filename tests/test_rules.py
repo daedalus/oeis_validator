@@ -54,6 +54,24 @@ def test_each_required_field_missing(text: str, expected_error_field: str) -> No
     assert len(errors) >= 1, f"Expected error in field {expected_error_field}"
 
 
+class TestANumberField:
+    @pytest.mark.parametrize("anum", ["A1234", "A1234567", "M123456"])
+    def test_malformed_a_number_flagged(self, anum: str) -> None:
+        text = (
+            f"%I {anum}\n%S {anum} 1,2,3,4,5\n%N {anum} Test.\n"
+            f"%O {anum} 1,2\n%K {anum} nonn\n%A {anum} Auth"
+        )
+        e = entry_from_text(text)
+        assert e.a_number == anum
+        errs = [i for i in validate(e) if i.level == "ERROR"]
+        assert any(i.code == "E003" for i in errs), anum
+
+    def test_valid_a_number_not_flagged(self) -> None:
+        e = entry_from_text(GOOD_ENTRY)
+        errs = [i for i in validate(e) if i.level == "ERROR"]
+        assert not any(i.code == "E003" for i in errs)
+
+
 class TestDataField:
     def test_fewer_than_4_terms(self) -> None:
         e = entry_from_text(
@@ -129,6 +147,41 @@ class TestKeywordField:
         warns = [i for i in validate(e) if i.level == "WARNING"]
         assert any("Unrecognized" in i.message for i in warns)
 
+    @pytest.mark.parametrize(
+        "kw",
+        ["allocated", "changed", "new", "probation", "recycled", "uned"],
+    )
+    def test_server_managed_keyword_gives_info(self, kw: str) -> None:
+        e = entry_from_text(
+            f"%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn,{kw}\n%A A000001 Auth"
+        )
+        findings = validate(e)
+        assert not any(i.level == "WARNING" and i.field == "%K" for i in findings), kw
+        assert any(
+            i.level == "INFO" and i.code == "I026" and kw in i.message for i in findings
+        ), kw
+
+    @pytest.mark.parametrize("kw", ["look", "unreviewed", "hear"])
+    def test_regular_keyword_is_silent(self, kw: str) -> None:
+        """Official regular keywords must not be flagged (F1, F2, F9)."""
+        e = entry_from_text(
+            f"%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn,{kw}\n%A A000001 Auth"
+        )
+        findings = validate(e)
+        assert not any(i.field == "%K" for i in findings), kw
+
+    def test_deprecated_keyword_dupe_warns(self) -> None:
+        """'dupe' is no longer in the official keyword list (F8)."""
+        e = entry_from_text(
+            "%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn,dupe\n%A A000001 Auth"
+        )
+        findings = validate(e)
+        assert any(
+            i.level == "WARNING" and i.code == "W010" and "deprecated" in i.message
+            for i in findings
+        )
+        assert any(i.code == "I008" for i in findings)
+
     def test_nonnn_and_sign_both(self) -> None:
         e = entry_from_text(
             "%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn,sign\n%A A000001 Auth"
@@ -156,6 +209,27 @@ class TestKeywordField:
         )
         errs = [i for i in validate(e) if i.level == "ERROR"]
         assert any("contradictory" in i.message for i in errs)
+
+
+class TestCommentField:
+    def test_unbalanced_start_marker(self) -> None:
+        e = entry_from_text(
+            "%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn\n%A A000001 Auth\n"
+            "%C A000001 From _John Doe_, Jan 01 2020: (Start)\n"
+            "%C A000001 A paragraph that is never closed."
+        )
+        infos = [i for i in validate(e) if i.level == "INFO"]
+        assert any(i.code == "I020" for i in infos)
+
+    def test_balanced_start_end_markers_silent(self) -> None:
+        e = entry_from_text(
+            "%I A000001\n%S A000001 1,2,3,4,5\n%N A000001 Test.\n%O A000001 1,2\n%K A000001 nonn\n%A A000001 Auth\n"
+            "%C A000001 From _John Doe_, Jan 01 2020: (Start)\n"
+            "%C A000001 First paragraph of the comment.\n"
+            "%C A000001 Second paragraph. (End)"
+        )
+        findings = validate(e)
+        assert not any(i.code == "I020" for i in findings)
 
 
 class TestOffsetField:
